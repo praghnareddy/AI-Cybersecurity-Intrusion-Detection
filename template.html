@@ -1,0 +1,36 @@
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Assessing the Role of Artificial Intelligence in Cybersecurity</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f1f5f8;color:#112a40;font:15px/1.5 system-ui}header{background:#0d2439;color:white;padding:24px 6% 35px}main{width:88%;max-width:1120px;margin:-19px auto 40px}h1{font-size:clamp(26px,4vw,39px);margin:15px 0 0;letter-spacing:-1px}h2{font-size:20px;margin:0 0 8px}small,label{font-weight:650;letter-spacing:1px}header small{color:#70efcd}section{background:white;border:1px solid #dce5ec;border-radius:14px;padding:22px;margin-bottom:16px;overflow:auto}p{margin:5px 0 15px;color:#536578}header p{color:#bed0df}button,select,input{font:inherit;border:1px solid #cbd7e1;border-radius:7px;background:white;padding:9px 13px;margin:4px 3px 4px 0;color:#112a40;max-width:100%}button{cursor:pointer;font-weight:600}button:hover{background:#d8f6ed}.primary{background:#087861;color:white}.primary:hover{background:#065e50}.grid{display:grid;grid-template-columns:1.35fr 1fr;gap:16px}.stats{display:flex;justify-content:space-between;gap:14px;flex-wrap:wrap}strong{display:block;font-size:27px}table{width:100%;border-collapse:collapse;white-space:nowrap;text-align:right;font-variant-numeric:tabular-nums}th,td{padding:10px;border-bottom:1px solid #e4ebf0}th:first-child,td:first-child{text-align:left}th{color:#52677a;font-size:13px}progress{width:100%;accent-color:#0b8b74}#result{padding:15px;background:#edf7f5;margin-top:12px;border-radius:9px}summary{cursor:pointer;font-weight:600;margin:12px 0}footer{color:#536578} @media(max-width:800px){.grid{display:block}main{width:95%}section{padding:15px}}
+</style>
+<header><small>FLOWLAB &nbsp; / &nbsp; AI IN CYBERSECURITY</small><h1>Assessing the Role of Artificial Intelligence in Cybersecurity</h1><p id=meta></p></header>
+<main><section class=stats id=stats></section><div class=grid><section><h2>Test a network flow</h2><p>Choose a held-out record. The forest uses its features only. The label is shown for comparison.</p>
+<select id=sample onchange="show()"></select><select id=src><option>Source A</option><option>Source B</option><option>Source C</option></select><br>
+<button class=primary onclick="run(1)">Classify flow</button><button onclick="run(5)">Replay 5 times</button><button onclick="resetLog()">Reset</button>
+<div id=result aria-live=polite>Choose a record and click Classify flow.</div>
+<details><summary>View or edit feature values</summary><div id=fields></div><button onclick="show()">Restore record</button></details></section>
+<section><h2>Response simulation</h2><p>Within 60 seconds for the same source</p><b>1–2 alerts</b> &nbsp; Log the event<hr><b>3–4 alerts</b> &nbsp; Simulate a block<hr><b>5+ alerts</b> &nbsp; Escalate for review<p style="margin-top:16px">Replay repeats one record to demonstrate the rules. No network traffic is captured or blocked.</p><button onclick="downloadLog()">Export event CSV</button></section></div>
+<section><h2>Event history</h2><table><thead><tr><th>Time</th><th>Source</th><th>Prediction</th><th>Attack score</th><th>Severity</th><th>60s count</th><th>Action</th></tr></thead><tbody id=events></tbody></table></section>
+<section><h2>Model comparison</h2><p id=split></p><table><thead><tr><th>Model</th><th>Accuracy</th><th>Precision</th><th>Recall</th><th>F1</th><th>ROC AUC</th></tr></thead><tbody id=metrics></tbody></table><p id=errors></p><details><summary>Random Forest feature importance</summary><div id=rank></div></details></section><footer>FlowLab · MSc Computer Science · Academic demonstration</footer></main>
+<script>
+const d=MODEL_DATA;
+const el=id=>document.getElementById(id),pct=x=>(100*x).toFixed(2)+'%',label=y=>y?'Attack':'Benign';
+let log=[];
+el('meta').textContent=d.source+' • '+d.n.toLocaleString()+' flows • '+d.names.length+' features • Offline simulation';
+d.samples.forEach((s,i)=>el('sample').add(new Option('Flow '+(i+1)+' · '+label(s.y),i)));
+function show(){el('fields').replaceChildren();d.names.forEach((n,i)=>{let l=document.createElement('div'),v=document.createElement('input');v.type='number';v.step='any';v.value=d.samples[+el('sample').value].x[i];l.append(v,document.createTextNode(n));el('fields').append(l)})}
+function score(x){return d.trees.reduce((sum,t)=>{let n=t[0];while(n.length>1)n=t[Math.fround(x[n[0]])<=n[1]?n[2]:n[3]];return sum+n[0]},0)/d.trees.length}
+function run(k){let x=Array.from(document.querySelectorAll('#fields input'),v=>v.valueAsNumber);if(!x.every(Number.isFinite))return alert('Enter a number for every feature.');
+let p=score(x),src=el('src').value,y=p>=.5,s=d.samples[+el('sample').value];
+for(let j=0;j<k;j++){let now=Date.now(),n=log.filter(r=>r[1]===src&&r[2]==='Attack'&&now-r[0]<60000).length+Number(y);
+log.unshift([now,src,label(y),pct(p),!y?'Low':p>=.9?'Critical':p>=.7?'High':'Medium',n,!y?'Observe':n>=5?'Escalate':n>=3?'Simulated block':'Log'])}
+el('result').innerHTML='<strong>'+label(y)+'</strong>Attack score '+pct(p)+' · '+(x.every((v,i)=>s.x[i]===v)?'True label '+label(s.y):'Edited input, label unknown')+'<progress max="1" value="'+p+'"></progress>'+log[0][6];render()}
+function rows(a){return a.map(r=>'<tr>'+r.map(v=>'<td>'+v+'</td>').join('')+'</tr>').join('')}
+function render(){el('stats').innerHTML=['Flows scored','Attack alerts','Simulated blocks','Escalations'].map((t,i)=>'<div>'+t+'<strong>'+[log.length,log.filter(r=>r[2]==='Attack').length,new Set(log.filter(r=>r[6]==='Simulated block').map(r=>r[1])).size,log.filter(r=>r[6]==='Escalate').length][i]+'</strong></div>').join('');el('events').innerHTML=rows(log.slice(0,30).map(r=>[new Date(r[0]).toLocaleTimeString(),...r.slice(1)]))||'<tr><td colspan=7>No records classified yet.</td></tr>'}
+function resetLog(){log=[];render();el('result').textContent='Ready for a new test.'}
+function downloadLog(){let a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['unix_ms,source,prediction,score,severity,count,action\n'+log.map(r=>r.join(',')).join('\n')],{type:'text/csv'}));a.download='events.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
+el('split').textContent=d.source+' • '+d.test+' held-out flows. Precision, recall and F1 refer to attacks. Replays do not change these scores.';
+el('metrics').innerHTML=rows(d.metrics.map(m=>[m[0],...m.slice(1,5).map(pct),m[5].toFixed(4)]));
+let cm=d.metrics[0][6];el('errors').textContent='Random Forest missed '+cm[1][0]+' attacks and raised '+cm[0][1]+' false alarms.'+(d.cv?' Five-fold training accuracy averaged '+pct(d.cv.reduce((a,b)=>a+b)/5)+'.':'');
+d.importance.map((v,i)=>[v,i]).sort((a,b)=>b[0]-a[0]).forEach(([v,i])=>{let bar=document.createElement('progress');bar.max=1;bar.value=v;el('rank').append(document.createTextNode(d.names[i]+' '+pct(v)),bar)});
+el('sample').value=Math.max(0,d.samples.findIndex(s=>s.y&&s.p>.9));show();render()
+</script></html>
